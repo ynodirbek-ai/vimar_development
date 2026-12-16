@@ -1,6 +1,6 @@
 import { send, edit, show, ack } from './telegram.js';
 import * as D from './data.js';
-import { UNITS, SESSION_TTL } from './config.js';
+import { UNITS, SESSION_TTL, cfg } from './config.js';
 import { toSerial, today } from './sheets.js';
 
 /* ---------------------------------------------- сессия (хотирада) */
@@ -53,11 +53,16 @@ function head(s) {
 
 /* ---------------------------------------------- асосий меню */
 export function mainMenu(chat, user, mid) {
-  return show(chat, mid, `🏗 <b>${user.name || 'Прораб'}</b>, нима қиламиз?`, [
+  const kb = [];
+  if (cfg.publicUrl) {
+    kb.push([{ text: '📝 Форма орқали (тез)', web_app: { url: cfg.publicUrl.replace(/\/+$/, '') + '/app' } }]);
+  }
+  kb.push(
     [{ text: '🧾 Янги наряд', callback_data: 'm:new' }],
     [{ text: '✅ Иш қабул қилиш', callback_data: 'm:acc' }],
     [{ text: '📋 Очиқ нарядлар', callback_data: 'm:list' }]
-  ]);
+  );
+  return show(chat, mid, `🏗 <b>${user.name || 'Прораб'}</b>, нима қиламиз?`, kb);
 }
 
 /* ---------------------------------------------- экранлар */

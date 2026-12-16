@@ -5,6 +5,7 @@ import { tg, send, ack } from './telegram.js';
 import * as D from './data.js';
 import { onMessage, onCallback, mainMenu } from './flow.js';
 import { serviceAccountEmail } from './sheets.js';
+import { isWebRoute, handleWeb } from './webapp.js';
 
 if (!cfg.token) { console.error('TG_TOKEN йўқ'); process.exit(1); }
 if (!cfg.sheetId) { console.error('SPREADSHEET_ID йўқ'); process.exit(1); }
@@ -39,13 +40,43 @@ async function handle(update) {
 }
 
 /* ---------------------------------------------- HTTP сервер */
+function readBody(req, res, done) {
+  let body = '';
+  req.on('data', (c) => {
+    body += c;
+    if (body.length > 1e6) req.destroy();
+  });
+  req.on('end', () => done(body));
+  req.on('error', () => { try { res.writeHead(400).end(); } catch { /* ignore */ } });
+}
+
 const server = http.createServer((req, res) => {
-  if (req.method === 'GET') {
-    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end(req.url === '/health' ? 'ok' : 'VIMAR прораб боти ишлаяпти');
+  const path = (req.url || '/').split('?')[0];
+
+  // Mini App: саҳифа ва унинг API си
+  if (isWebRoute(req.method, path)) {
+    if (req.method === 'GET') {
+      handleWeb(req, res, path, '').catch(() => { try { res.writeHead(500).end(); } catch {} });
+      return;
+    }
+    readBody(req, res, (body) => {
+      handleWeb(req, res, path, body).catch((e) => {
+        console.error('WEB ERROR', e?.stack || e);
+        try {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end('{"error":"Сервер хатоси"}');
+        } catch { /* ignore */ }
+      });
+    });
     return;
   }
-  if (req.method !== 'POST' || req.url !== PATH) {
+
+  if (req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end(path === '/health' ? 'ok' : 'VIMAR прораб боти ишлаяпти');
+    return;
+  }
+  if (req.method !== 'POST' || path !== PATH) {
     res.writeHead(404).end();
     return;
   }
@@ -53,12 +84,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(401).end();
     return;
   }
-  let body = '';
-  req.on('data', (c) => {
-    body += c;
-    if (body.length > 1e6) req.destroy();
-  });
-  req.on('end', () => {
+  readBody(req, res, (body) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end('{"ok":true}');                       // Телеграмга дарров жавоб
     let update;
@@ -87,6 +113,14 @@ server.listen(cfg.port, async () => {
   console.log('setWebhook:', JSON.stringify(r));
   const me = await tg('getMe', {});
   if (me.ok) console.log('Бот: @' + me.result.username);
+
+  // Mini App — чат менюсидаги тугма
+  const appUrl = cfg.publicUrl.replace(/\/+$/, '') + '/app';
+  const mb = await tg('setChatMenuButton', {
+    menu_button: { type: 'web_app', text: '📝 Форма', web_app: { url: appUrl } }
+  });
+  console.log('Mini App:', appUrl, JSON.stringify(mb));
+
   try {
     const u = await D.users();
     console.log('Фаол фойдаланувчилар:', u.size);

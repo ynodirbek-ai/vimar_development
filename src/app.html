@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIMAR — наряд</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --fg: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #8b8f94);
+    --card: var(--tg-theme-secondary-bg-color, #f2f3f5);
+    --accent: var(--tg-theme-button-color, #2f80ed);
+    --accent-fg: var(--tg-theme-button-text-color, #ffffff);
+    --line: color-mix(in srgb, var(--hint) 28%, transparent);
+    --warn: #c8841a;
+    --err: #d1434b;
+    --ok: #2f9e44;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--fg);
+    font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+    padding-bottom:96px;
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:560px;margin:0 auto;padding:0 16px}
+
+  /* ---- таблар ---- */
+  .tabs{display:flex;gap:4px;padding:10px 0 14px;position:sticky;top:0;background:var(--bg);z-index:5}
+  .tab{
+    flex:1;text-align:center;padding:10px 8px;border-radius:10px;cursor:pointer;
+    background:var(--card);color:var(--hint);font-weight:600;font-size:15px;user-select:none;
+    border:none;font-family:inherit;
+  }
+  .tab.on{background:var(--accent);color:var(--accent-fg)}
+
+  /* ---- майдонлар ---- */
+  .f{margin-bottom:16px}
+  .lb{font-size:13px;color:var(--hint);margin-bottom:6px;font-weight:500}
+  .lb i{font-style:normal;color:var(--err)}
+  input,select,textarea,.picker{
+    width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);
+    background:var(--card);color:var(--fg);font:inherit;outline:none;
+    -webkit-appearance:none;appearance:none;
+  }
+  input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+  textarea{min-height:72px;resize:vertical}
+  .picker{text-align:left;cursor:pointer;display:block}
+  .picker.ph{color:var(--hint)}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1;min-width:0}
+  .row .w40{flex:0 0 40%}
+
+  /* ---- сегмент тугмалар ---- */
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{
+    flex:1 1 0;min-width:0;padding:10px 8px;border-radius:10px;white-space:nowrap;
+    border:1px solid var(--line);background:var(--card);color:var(--fg);
+    font:inherit;font-size:15px;cursor:pointer;
+  }
+  .seg button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+  .seg.objs button{flex:0 0 calc(33.333% - 6px)}
+  .seg.objs button small{display:block;font-size:11px;opacity:.7;margin-top:2px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* ---- чиплар ---- */
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chip{
+    padding:6px 11px;border-radius:999px;background:var(--card);border:1px solid var(--line);
+    font-size:13px;cursor:pointer;color:var(--fg);font-family:inherit;
+  }
+
+  /* ---- жами сумма ---- */
+  .total{
+    background:var(--card);border-radius:12px;padding:14px 16px;margin:4px 0 16px;
+    display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  }
+  .total span{color:var(--hint);font-size:14px}
+  .total b{font-size:19px;font-variant-numeric:tabular-nums}
+
+  .msg{border-radius:10px;padding:11px 14px;margin-bottom:14px;font-size:14px;display:none}
+  .msg.show{display:block}
+  .msg.e{background:color-mix(in srgb,var(--err) 14%,transparent);color:var(--err)}
+  .msg.w{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+  .msg.s{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+
+  /* ---- наряд карточкалари ---- */
+  .nlist{display:flex;flex-direction:column;gap:10px}
+  .ncard{
+    background:var(--card);border-radius:12px;padding:13px 15px;cursor:pointer;
+    border:1px solid transparent;text-align:left;width:100%;font-family:inherit;color:var(--fg);
+  }
+  .ncard.on{border-color:var(--accent)}
+  .ncard .t{font-weight:600;font-size:15px;margin-bottom:3px}
+  .ncard .m{font-size:13px;color:var(--hint);display:flex;flex-wrap:wrap;gap:4px 10px}
+  .ncard .m b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+
+  /* ---- иш тури танлаш ойнаси ---- */
+  .sheet{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;flex-direction:column}
+  .sheet.on{display:flex}
+  .sheet header{padding:12px 16px;display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+  .sheet header input{flex:1}
+  .sheet header button{
+    background:none;border:none;color:var(--accent);font:inherit;font-size:16px;cursor:pointer;padding:6px
+  }
+  .sheet .list{flex:1;overflow-y:auto;padding:4px 0 24px;-webkit-overflow-scrolling:touch}
+  .gh{padding:12px 16px 5px;font-size:12px;color:var(--hint);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .it{padding:12px 16px;cursor:pointer;border-bottom:1px solid var(--line);font-size:15px}
+  .it:active{background:var(--card)}
+  .it .c{color:var(--hint);font-size:12px;margin-right:7px;font-variant-numeric:tabular-nums}
+
+  .empty{text-align:center;color:var(--hint);padding:48px 20px;font-size:15px}
+  .load{text-align:center;color:var(--hint);padding:60px 20px}
+  .hide{display:none !important}
+  .note{font-size:12px;color:var(--hint);margin-top:6px}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab on" id="tabN" type="button">🧾 Наряд</button>
+    <button class="tab" id="tabQ" type="button">✅ Қабул</button>
+  </div>
+
+  <div id="msg" class="msg"></div>
+  <div id="boot" class="load">Юкланяпти…</div>
+
+  <!-- ============ НАРЯД ============ -->
+  <section id="viewN" class="hide">
+    <div class="f">
+      <div class="lb">Объект <i>*</i></div>
+      <div class="seg objs" id="objs"></div>
+    </div>
+
+    <div class="f">
+      <div class="lb">Уй коди</div>
+      <input id="house" placeholder="масалан 7" autocomplete="off">
+    </div>
+
+    <div class="f">
+      <div class="lb">Иш тури <i>*</i></div>
+      <button class="picker ph" id="typeBtn" type="button">Танлаш учун босинг</button>
+    </div>
+
+    <div class="f">
+      <div class="lb">Уста исми <i>*</i></div>
+      <input id="master" placeholder="Исм Фамилия" autocomplete="off">
+      <div class="chips" id="masters"></div>
+    </div>
+
+    <div class="f">
+      <div class="lb">Телефон</div>
+      <input id="phone" type="tel" placeholder="+998 __ ___ __ __" autocomplete="off">
+    </div>
+
+    <div class="f">
+      <div class="lb">Иш ҳажми <i>*</i></div>
+      <div class="row">
+        <input id="vol" type="text" inputmode="decimal" placeholder="0">
+        <select id="unit" class="w40"></select>
+      </div>
+    </div>
+
+    <div class="f">
+      <div class="lb">Нарх тури</div>
+      <div class="seg" id="ptype">
+        <button type="button" data-v="Бирлик нархи" class="on">Бирлик нархи</button>
+        <button type="button" data-v="Жами сумма">Жами сумма</button>
+      </div>
+    </div>
+
+    <div class="f">
+      <div class="lb">Келишув нархи <i>*</i></div>
+      <div class="row">
+        <input id="price" type="text" inputmode="decimal" placeholder="0">
+        <div class="seg w40" id="cur">
+          <button type="button" data-v="USD" class="on">USD</button>
+          <button type="button" data-v="UZS">UZS</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="total">
+      <span id="totLb">Жами сумма</span><b id="tot">—</b>
+    </div>
+
+    <div class="f">
+      <div class="lb">Муддат</div>
+      <input id="due" type="date">
+    </div>
+
+    <div class="f">
+      <div class="lb">Изоҳ</div>
+      <textarea id="note" placeholder="Ихтиёрий"></textarea>
+    </div>
+  </section>
+
+  <!-- ============ ҚАБУЛ ============ -->
+  <section id="viewQ" class="hide">
+    <div id="qList" class="nlist"></div>
+    <div id="qEmpty" class="empty hide">Очиқ наряд йўқ.<br>Аввал наряд киритинг.</div>
+
+    <div id="qForm" class="hide">
+      <div class="total" id="qHead"><span>Танланган наряд</span><b></b></div>
+      <div class="f">
+        <div class="lb">Қабул ҳажми <i>*</i></div>
+        <div class="row">
+          <input id="qvol" type="text" inputmode="decimal" placeholder="0">
+          <button class="picker w40" id="qvolAll" type="button" style="text-align:center">Ҳаммаси</button>
+        </div>
+        <div class="note" id="qremain"></div>
+      </div>
+
+      <div class="f">
+        <div class="lb">Сумма <i>*</i></div>
+        <div class="row">
+          <input id="qsum" type="text" inputmode="decimal" placeholder="0">
+          <div class="seg w40" id="qcur">
+            <button type="button" data-v="USD" class="on">USD</button>
+            <button type="button" data-v="UZS">UZS</button>
+          </div>
+        </div>
+        <div class="note" id="qauto"></div>
+      </div>
+
+      <div class="f">
+        <div class="lb">Тўлов муддати</div>
+        <input id="qdue" type="date">
+      </div>
+
+      <div class="f">
+        <div class="lb">Изоҳ</div>
+        <textarea id="qnote" placeholder="Ихтиёрий"></textarea>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ иш тури танлаш ============ -->
+<div class="sheet" id="sheet">
+  <header>
+    <input id="q" placeholder="Иш турини ёзиб қидиринг…" autocomplete="off">
+    <button type="button" id="qClose">Ёпиш</button>
+  </header>
+  <div class="list" id="qres"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var DATA = null, tab = 'N', type = null, sel = null;
+
+  /* ---------- ёрдамчилар ---------- */
+  function money(x) {
+    var n = Math.round((Number(x) || 0) * 100) / 100;
+    var p = n.toFixed(2).split('.');
+    return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ',' + p[1];
+  }
+  function numv(el) {
+    var s = String(el.value || '').replace(/\s/g, '').replace(/,/g, '.').replace(/[^0-9.]/g, '');
+    var n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+  }
+  function msg(kind, text) {
+    var m = $('msg');
+    m.className = 'msg show ' + kind;
+    m.textContent = text;
+    if (kind !== 'e') window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function clearMsg() { $('msg').className = 'msg'; }
+
+  /* охирги танловни эслаб қолиш (фақат шу телефонда) */
+  function remember(key, val) {
+    try {
+      if (val === undefined) return localStorage.getItem('vimar.' + key) || '';
+      localStorage.setItem('vimar.' + key, val);
+    } catch (e) {}
+    return '';
+  }
+  function haptic(t) { try { tg.HapticFeedback.notificationOccurred(t); } catch (e) {} }
+
+  function segValue(box) {
+    var on = box.querySelector('button.on');
+    return on ? on.getAttribute('data-v') : '';
+  }
+  function segBind(box, after) {
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      [].forEach.call(box.querySelectorAll('button'), function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      if (after) after();
+    });
+  }
+
+  /* ---------- асосий тугма ---------- */
+  function mainBtn(text, on) {
+    if (!tg || !tg.MainButton) return;
+    var b = tg.MainButton;
+    if (!on) { b.hide(); return; }
+    b.setText(text);
+    b.show();
+    b.enable();
+  }
+  function busy(v) {
+    if (!tg || !tg.MainButton) return;
+    if (v) { tg.MainButton.showProgress(true); tg.MainButton.disable(); }
+    else { tg.MainButton.hideProgress(); tg.MainButton.enable(); }
+  }
+
+  /* ---------- сервер ---------- */
+  function api(path, body) {
+    body = body || {};
+    body.initData = tg ? tg.initData : '';
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return { error: 'Сервер жавоби нотўғри' }; })
+        .then(function (j) {
+          if (!r.ok) throw new Error(j.error || ('Хатолик ' + r.status));
+          return j;
+        });
+    });
+  }
+
+  /* ---------- бошланғич юклаш ---------- */
+  api('/api/init').then(function (d) {
+    DATA = d;
+    $('boot').classList.add('hide');
+    buildNaryad();
+    buildQabul();
+    show('N');
+  }).catch(function (e) {
+    $('boot').classList.add('hide');
+    msg('e', e.message);
+  });
+
+  /* ---------- таблар ---------- */
+  function show(t) {
+    tab = t;
+    clearMsg();
+    $('tabN').classList.toggle('on', t === 'N');
+    $('tabQ').classList.toggle('on', t === 'Q');
+    $('viewN').classList.toggle('hide', t !== 'N');
+    $('viewQ').classList.toggle('hide', t !== 'Q');
+    if (t === 'N') mainBtn('Нарядни сақлаш', true);
+    else { sel = null; renderQList(); $('qForm').classList.add('hide'); mainBtn('', false); }
+  }
+  $('tabN').onclick = function () { show('N'); };
+  $('tabQ').onclick = function () { show('Q'); };
+
+  /* ================= НАРЯД ================= */
+  function buildNaryad() {
+    var o = $('objs');
+    var last = remember('obj');
+    var has = DATA.objects.some(function (x) { return x.code === last; });
+    o.innerHTML = DATA.objects.map(function (x, i) {
+      var on = has ? x.code === last : i === 0;
+      return '<button type="button" data-v="' + x.code + '"' + (on ? ' class="on"' : '') + '>' +
+        x.code + '<small>' + x.name + '</small></button>';
+    }).join('');
+    segBind(o, function () { remember('obj', segValue(o)); });
+
+    $('unit').innerHTML = DATA.units.map(function (u) {
+      return '<option>' + u + '</option>';
+    }).join('');
+
+    $('masters').innerHTML = DATA.masters.slice(0, 6).map(function (m) {
+      return '<button type="button" class="chip" data-n="' + m.name.replace(/"/g, '&quot;') +
+        '" data-p="' + (m.phone || '') + '">' + m.name + '</button>';
+    }).join('');
+    $('masters').addEventListener('click', function (e) {
+      var c = e.target.closest('.chip');
+      if (!c) return;
+      $('master').value = c.getAttribute('data-n');
+      if (c.getAttribute('data-p')) $('phone').value = c.getAttribute('data-p');
+    });
+
+    segBind($('ptype'), total);
+    segBind($('cur'), total);
+    $('vol').addEventListener('input', total);
+    $('price').addEventListener('input', total);
+    total();
+  }
+
+  function total() {
+    var v = numv($('vol')), p = numv($('price'));
+    var t = segValue($('ptype')) === 'Бирлик нархи' ? v * p : p;
+    $('totLb').textContent = (segValue($('ptype')) === 'Бирлик нархи' && v > 0 && p > 0)
+      ? 'Жами сумма (' + v + ' × ' + p + ')' : 'Жами сумма';
+    $('tot').textContent = t > 0 ? money(t) + ' ' + segValue($('cur')) : '—';
+  }
+
+  /* ---------- иш тури танлаш ---------- */
+  $('typeBtn').onclick = function () {
+    $('sheet').classList.add('on');
+    $('q').value = '';
+    renderTypes('');
+    setTimeout(function () { $('q').focus(); }, 60);
+  };
+  $('qClose').onclick = function () { $('sheet').classList.remove('on'); };
+  $('q').addEventListener('input', function () { renderTypes($('q').value); });
+
+  function renderTypes(term) {
+    term = String(term || '').trim().toLowerCase();
+    var gname = {};
+    DATA.groups.forEach(function (g) { gname[g.g] = g.name; });
+
+    var list = DATA.types;
+    if (term) {
+      list = list.filter(function (t) {
+        return (t.full + ' ' + t.name + ' ' + t.code + ' ' + (gname[t.g] || ''))
+          .toLowerCase().indexOf(term) >= 0;
+      });
+    }
+    if (!list.length) {
+      $('qres').innerHTML = '<div class="empty">Топилмади</div>';
+      return;
+    }
+    var html = '', cur = null;
+    list.slice(0, 300).forEach(function (t) {
+      if (t.g !== cur) { cur = t.g; html += '<div class="gh">' + (gname[t.g] || '') + '</div>'; }
+      html += '<div class="it" data-c="' + t.code + '"><span class="c">' + t.code + '</span>' + t.name + '</div>';
+    });
+    $('qres').innerHTML = html;
+  }
+
+  $('qres').addEventListener('click', function (e) {
+    var it = e.target.closest('.it');
+    if (!it) return;
+    var code = it.getAttribute('data-c');
+    type = DATA.types.filter(function (t) { return t.code === code; })[0] || null;
+    if (type) {
+      $('typeBtn').textContent = type.full;
+      $('typeBtn').classList.remove('ph');
+    }
+    $('sheet').classList.remove('on');
+  });
+
+  /* ---------- сақлаш ---------- */
+  function saveNaryad() {
+    clearMsg();
+    if (!type) return msg('e', 'Иш турини танланг');
+    if (!$('master').value.trim()) return msg('e', 'Уста исмини ёзинг');
+    if (numv($('vol')) <= 0) return msg('e', 'Иш ҳажмини ёзинг');
+    if (numv($('price')) <= 0) return msg('e', 'Нархни ёзинг');
+
+    busy(true);
+    api('/api/naryad', {
+      obj: segValue($('objs')),
+      house: $('house').value,
+      typeCode: type.code,
+      master: $('master').value,
+      phone: $('phone').value,
+      vol: $('vol').value,
+      unit: $('unit').value,
+      ptype: segValue($('ptype')),
+      price: $('price').value,
+      cur: segValue($('cur')),
+      due: $('due').value,
+      note: $('note').value
+    }).then(function (r) {
+      busy(false);
+      haptic('success');
+      msg('s', '✅ ' + r.id + ' сақланди' + (r.warning ? ' — ' + r.warning : ''));
+      resetNaryad();
+      refresh();
+    }).catch(function (e) {
+      busy(false);
+      haptic('error');
+      msg('e', e.message);
+    });
+  }
+
+  function resetNaryad() {
+    type = null;
+    $('typeBtn').textContent = 'Танлаш учун босинг';
+    $('typeBtn').classList.add('ph');
+    ['house', 'master', 'phone', 'vol', 'price', 'due', 'note'].forEach(function (id) { $(id).value = ''; });
+    total();
+  }
+
+  /* ================= ҚАБУЛ ================= */
+  function buildQabul() {
+    segBind($('qcur'));
+    $('qvol').addEventListener('input', qauto);
+    $('qvolAll').onclick = function () {
+      if (!sel) return;
+      $('qvol').value = sel.remain;
+      qauto();
+    };
+  }
+
+  function renderQList() {
+    var list = (DATA && DATA.naryads) || [];
+    $('qEmpty').classList.toggle('hide', list.length > 0);
+    $('qList').innerHTML = list.map(function (n) {
+      return '<button type="button" class="ncard" data-id="' + n.id + '">' +
+        '<div class="t">' + n.id + ' · ' + n.type + '</div>' +
+        '<div class="m"><span>👷 ' + n.master + '</span><span>🏠 ' + n.obj + '</span>' +
+        '<span>Қолган: <b>' + n.remain + ' ' + n.unit + '</b></span>' +
+        '<span>Бирлик: <b>' + money(n.unitPrice) + ' ' + n.cur + '</b></span></div></button>';
+    }).join('');
+  }
+
+  $('qList').addEventListener('click', function (e) {
+    var c = e.target.closest('.ncard');
+    if (!c) return;
+    var id = c.getAttribute('data-id');
+    sel = DATA.naryads.filter(function (n) { return n.id === id; })[0] || null;
+    if (!sel) return;
+    [].forEach.call($('qList').querySelectorAll('.ncard'), function (x) { x.classList.remove('on'); });
+    c.classList.add('on');
+    $('qForm').classList.remove('hide');
+    $('qHead').querySelector('b').textContent = sel.id;
+    $('qHead').querySelector('span').textContent = sel.type + ' · ' + sel.master;
+    $('qvol').value = sel.remain;
+    $('qremain').textContent = 'Нарядда қолган: ' + sel.remain + ' ' + sel.unit;
+    [].forEach.call($('qcur').querySelectorAll('button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-v') === sel.cur);
+    });
+    qauto();
+    mainBtn('Қабул қилиш', true);
+    $('qForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  function qauto() {
+    if (!sel) return;
+    var v = numv($('qvol'));
+    var a = Math.round(v * sel.unitPrice * 100) / 100;
+    $('qsum').value = a > 0 ? a : '';
+    var over = v > sel.remain + 1e-9;
+    $('qauto').textContent = a > 0
+      ? 'Ҳисобланди: ' + money(a) + ' ' + sel.cur + ' (ўзгартириш мумкин)' : '';
+    if (over) msg('w', '⚠️ Қабул ҳажми нарядда қолганидан кўп (' + sel.remain + ' ' + sel.unit + ')');
+    else clearMsg();
+  }
+
+  function saveQabul() {
+    clearMsg();
+    if (!sel) return msg('e', 'Нарядни танланг');
+    if (numv($('qvol')) <= 0) return msg('e', 'Қабул ҳажмини ёзинг');
+    if (numv($('qsum')) <= 0) return msg('e', 'Суммани ёзинг');
+
+    busy(true);
+    api('/api/qabul', {
+      nid: sel.id,
+      qvol: $('qvol').value,
+      qsum: $('qsum').value,
+      cur: segValue($('qcur')),
+      qdue: $('qdue').value,
+      qnote: $('qnote').value
+    }).then(function (r) {
+      busy(false);
+      haptic('success');
+      msg('s', '✅ ' + r.qid + ' сақланди · ' + money(r.usd) + ' $' +
+        (r.kid ? ' · кредиторлик ' + r.kid : '') + (r.warning ? ' — ' + r.warning : ''));
+      sel = null;
+      $('qForm').classList.add('hide');
+      ['qvol', 'qsum', 'qdue', 'qnote'].forEach(function (id) { $(id).value = ''; });
+      mainBtn('', false);
+      refresh();
+    }).catch(function (e) {
+      busy(false);
+      haptic('error');
+      msg('e', e.message);
+    });
+  }
+
+  function refresh() {
+    api('/api/init').then(function (d) {
+      DATA = d;
+      if (tab === 'Q') renderQList();
+    }).catch(function () {});
+  }
+
+  /* ---------- MainButton ---------- */
+  if (tg && tg.MainButton) {
+    tg.MainButton.onClick(function () {
+      if (tab === 'N') saveNaryad(); else saveQabul();
+    });
+  }
+})();
+</script>
+</body>
+</html>
